@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="cov-bg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF7ED"/>
+      <stop offset="50%" stop-color="#FFEDD5"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+    <linearGradient id="cov-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF8A1F"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" rx="24" fill="url(#cov-bg)"/>
+  <rect x="48" y="48" width="704" height="354" rx="22" fill="#FFFFFF" stroke="#FED7AA" stroke-width="2"/>
+  <rect x="84" y="84" width="56" height="56" rx="16" fill="url(#cov-accent)"/>
+  <circle cx="112" cy="112" r="16" stroke="#FFFFFF" stroke-width="3.5"/>
+  <ellipse cx="112" cy="112" rx="7.5" ry="16" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M97 112H127" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="160" y="109" fill="#111827" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" font-size="28" font-weight="800">GEO 内容索引 &amp; AI 接口</text>
+  <text x="160" y="136" fill="#64748B" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" font-size="16">llms.txt · llms-full.txt · /md/{type}/{id} · /json/{type}/{id} · /json/words</text>
+  <rect x="84" y="172" width="196" height="92" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="104" y="204" fill="#64748B" font-family="-apple-system, sans-serif" font-size="14">内容目录与全文</text>
+  <text x="104" y="238" fill="#0F172A" font-family="ui-monospace, SFMono-Regular, monospace" font-size="20" font-weight="700">/llms.txt</text>
+  <rect x="302" y="172" width="196" height="92" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="322" y="204" fill="#64748B" font-family="-apple-system, sans-serif" font-size="14">单篇 AI 阅读</text>
+  <text x="322" y="238" fill="#EA580C" font-family="ui-monospace, SFMono-Regular, monospace" font-size="18" font-weight="700">/md &amp; /json</text>
+  <rect x="520" y="172" width="196" height="92" rx="14" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="540" y="204" fill="#64748B" font-family="-apple-system, sans-serif" font-size="14">公开动态列表 API</text>
+  <text x="540" y="238" fill="#2563EB" font-family="ui-monospace, SFMono-Regular, monospace" font-size="20" font-weight="700">/json/words</text>
+  <rect x="84" y="292" width="632" height="72" rx="14" fill="#FFF7ED" stroke="#FDBA74"/>
+  <text x="108" y="334" fill="#9A3412" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, sans-serif" font-size="16" font-weight="600">7 层公开权限安全校验 · 变更实时失效 · 支持 usdfan/plugin-updater 热更新</text>
+</svg>

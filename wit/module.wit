@@ -1,0 +1,16 @@
+package lightsns:module@1.0.0;
+
+interface host {
+    /// Calls one trusted LightSNS host function with JSON input and output.
+    call: func(operation: string, input: string) -> result<string, string>;
+}
+
+interface guest {
+    /// Runs one module event. Both input and output are JSON documents.
+    handle: func(event: string, input: string) -> result<string, string>;
+}
+
+world runtime {
+    import host;
+    export guest;
+}

@@ -1,0 +1,111 @@
+{
+  "name": "GEO 内容索引",
+  "title": "GEO 内容索引与 AI 接口设置",
+  "icon": "remix-icon ri-global-line",
+  "description": "配置公开长文与动态的 llms.txt 索引构建规则、单篇 /md 与 /json 输出选项及管理页路由。",
+  "tabs": [
+    {
+      "title": "基础与路由",
+      "icon": "remix-icon ri-settings-3-line",
+      "fields": [
+        {
+          "type": "notice",
+          "style": "info",
+          "content": "所有对外接口（/llms.txt、/llms-full.txt、/md/{type}/{id}、/json/{type}/{id}、/json/words）均强制执行 7 层公开权限校验，付费、VIP、登录、密码、私密、受限板块、隐藏正文均不会导出。管理状态页仅站点管理员可打开。"
+        },
+        {
+          "id": "usdfan_geo_route",
+          "type": "text",
+          "title": "管理状态页路由",
+          "default": "/geo",
+          "placeholder": "/geo",
+          "desc": "管理员查看构建状态与一键重建缓存的页面路径（默认 /geo，非管理员访问返回 404）。修改此项不影响 /llms.txt、/md/... 与 /json/... 固定接口地址。"
+        },
+        {
+          "id": "usdfan_geo_platform",
+          "type": "select",
+          "title": "管理页启用平台",
+          "default": "any",
+          "options": {
+            "any": "双端通用（PC + 移动端）",
+            "pc": "仅电脑端",
+            "mobile": "仅移动端"
+          },
+          "desc": "控制管理状态页对哪些端开放；机器可读纯文本与 JSON 接口两端与爬虫始终可访问。"
+        },
+        {
+          "id": "usdfan_geo_intro",
+          "type": "textarea",
+          "title": "llms.txt 站点导语",
+          "rows": 3,
+          "default": "",
+          "placeholder": "留空时自动按站点名称生成导语说明",
+          "desc": "显示在 /llms.txt 顶部引用块（> ...）中的站点定位与内容简介，帮助 AI 快速理解本站主题。"
+        },
+        {
+          "id": "usdfan_geo_inject_discovery",
+          "type": "switcher",
+          "title": "详情页静默注入 AI 发现标记",
+          "default": true,
+          "desc": "开启后，在公开长文与动态详情页 HTML 中静默输出不可见的 <link rel=\"alternate\"> 标记，零 UI 改动，引导 AI 爬虫自动发现对应的 /md/... 与 /json/... 地址。"
+        }
+      ]
+    },
+    {
+      "title": "索引与输出规则",
+      "icon": "remix-icon ri-file-code-line",
+      "fields": [
+        {
+          "id": "usdfan_geo_scan_limit",
+          "type": "spinner",
+          "title": "最大扫描内容条数",
+          "default": 1000,
+          "min": 100,
+          "max": 3000,
+          "desc": "构建 llms.txt 目录时扫描最近多少条长文与动态（范围 100 ~ 3000）。"
+        },
+        {
+          "id": "usdfan_geo_full_limit",
+          "type": "spinner",
+          "title": "llms-full.txt 全文篇数",
+          "default": 30,
+          "min": 5,
+          "max": 200,
+          "desc": "在 /llms-full.txt 中合并输出最近多少篇公开内容的完整 Markdown（默认 30 篇）。"
+        },
+        {
+          "id": "usdfan_geo_min_chars",
+          "type": "spinner",
+          "title": "最少纯文本字数",
+          "default": 10,
+          "min": 0,
+          "max": 500,
+          "desc": "无配图内容若纯文本字数少于该值，在索引构建时按「正文过短」跳过（设 0 则不限制字数）。"
+        },
+        {
+          "id": "usdfan_geo_exclude_bbs",
+          "type": "bbs_list",
+          "title": "排除的论坛板块",
+          "default": "",
+          "desc": "选中的板块即使本身对游客开放，其下内容也不会进入 GEO 索引、单篇 /md|/json 或 /json/words 接口。"
+        },
+        {
+          "id": "usdfan_geo_include_comments",
+          "type": "switcher",
+          "title": "单篇接口默认附带公开评论",
+          "default": false,
+          "desc": "开启后，访问 /md/{type}/{id} 与 /json/{type}/{id} 默认附带已过审且完全公开的评论；关闭时仍可通过查询参数 ?comments=1 按需获取。"
+        },
+        {
+          "id": "usdfan_geo_comments_limit",
+          "type": "spinner",
+          "title": "单篇最多附带评论数",
+          "default": 20,
+          "min": 1,
+          "max": 100,
+          "desc": "启用评论输出或携带 ?comments=1 时最多返回的公开评论条数。"
+        }
+      ]
+    }
+  ]
+}
