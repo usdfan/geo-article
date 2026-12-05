@@ -65,7 +65,8 @@
     function epIcon(key) {
         if (key === 'md') return 'ri-markdown-line';
         if (key === 'json' || key === 'words_api') return 'ri-braces-line';
-        if (key === 'sitemap') return 'ri-node-tree';
+        if (key === 'sitemap' || key === 'sitemap_txt') return 'ri-node-tree';
+        if (key === 'robots') return 'ri-robot-2-line';
         return 'ri-file-code-line';
     }
 
@@ -166,7 +167,7 @@
 
             '<section class="geo-card">' +
                 '<div class="geo-sec-head">' +
-                    '<div class="geo-sec-title"><i class="ri-tools-line"></i><span>构建状态</span></div>' +
+                    '<div class="geo-sec-title"><i class="ri-tools-line"></i><span>构建状态</span><span class="geo-sec-note">· 每日 03:10 自动预构建 &amp; 变更后 30 秒后台预热</span></div>' +
                     '<div class="geo-head-actions">' +
                         (settingsHref
                             ? '<a class="geo-btn-ghost" href="' + esc(settingsHref) + '"><i class="ri-settings-3-line"></i>设置</a>'

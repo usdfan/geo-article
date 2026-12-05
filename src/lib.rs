@@ -65,8 +65,14 @@ const SETTING_KEYS: &[&str] = &[
     "usdfan_geo_inject_discovery",
     "usdfan_geo_sitemap_include_bbs",
     "usdfan_geo_sitemap_include_tags",
+    "usdfan_geo_sitemap_include_users",
     "usdfan_geo_sitemap_include_gated",
+    "usdfan_geo_sitemap_custom_urls",
+    "usdfan_geo_sitemap_exclude_paths",
+    "usdfan_geo_robots_txt",
 ];
+
+const SCHEDULED_TASK_NAME: &str = "scheduled_rebuild";
 
 pub fn handle_event(event: &str, raw_input: &str) -> Result<String, String> {
     let input: Value = if raw_input.trim().is_empty() {
@@ -86,6 +92,7 @@ fn dispatch(event: &str, input: &Value) -> Result<Value, String> {
         "page.request" => handle_page_request(input),
         "dashboard" => action_dashboard(input, false),
         "rebuild" => action_dashboard(input, true),
+        "scheduled_rebuild" => handle_scheduled_rebuild(input),
         "slot.html" => handle_slot_html(input),
         "post.published"
         | "post.updated"
@@ -213,7 +220,22 @@ pub struct GeoConfig {
     pub inject_discovery: bool,
     pub sitemap_include_bbs: bool,
     pub sitemap_include_tags: bool,
+    pub sitemap_include_users: bool,
     pub sitemap_include_gated: bool,
+    pub sitemap_custom_urls: Vec<String>,
+    pub sitemap_exclude_paths: Vec<String>,
+    pub robots_txt: String,
+}
+
+pub fn parse_line_list(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in raw.replace("\r\n", "\n").lines() {
+        let t = line.trim();
+        if !t.is_empty() && !t.starts_with('#') && !out.iter().any(|x| x == t) {
+            out.push(t.to_string());
+        }
+    }
+    out
 }
 
 impl GeoConfig {
@@ -240,7 +262,23 @@ impl GeoConfig {
             inject_discovery: flag_of(&settings["usdfan_geo_inject_discovery"], true),
             sitemap_include_bbs: flag_of(&settings["usdfan_geo_sitemap_include_bbs"], true),
             sitemap_include_tags: flag_of(&settings["usdfan_geo_sitemap_include_tags"], true),
+            sitemap_include_users: flag_of(&settings["usdfan_geo_sitemap_include_users"], false),
             sitemap_include_gated: flag_of(&settings["usdfan_geo_sitemap_include_gated"], false),
+            sitemap_custom_urls: parse_line_list(
+                settings["usdfan_geo_sitemap_custom_urls"]
+                    .as_str()
+                    .unwrap_or(""),
+            ),
+            sitemap_exclude_paths: parse_line_list(
+                settings["usdfan_geo_sitemap_exclude_paths"]
+                    .as_str()
+                    .unwrap_or(""),
+            ),
+            robots_txt: settings["usdfan_geo_robots_txt"]
+                .as_str()
+                .unwrap_or("")
+                .trim()
+                .to_string(),
         }
     }
 }
@@ -396,6 +434,8 @@ pub enum GeoRoute {
     LlmsTxt,
     LlmsFullTxt,
     SitemapXml,
+    SitemapTxt,
+    RobotsTxt,
     WordsListJson,
     SingleDoc {
         format: DocFormat,
@@ -424,6 +464,12 @@ pub fn parse_geo_request_path(raw_path: &str) -> GeoRoute {
     }
     if path == "/sitemap.xml" {
         return GeoRoute::SitemapXml;
+    }
+    if path == "/sitemap.txt" {
+        return GeoRoute::SitemapTxt;
+    }
+    if path == "/robots.txt" {
+        return GeoRoute::RobotsTxt;
     }
     if path == "/json/words" {
         return GeoRoute::WordsListJson;
@@ -659,6 +705,8 @@ pub fn is_sitemap_worthy_route(path: &str, kind: &str) -> bool {
         "/llms.txt",
         "/llms-full.txt",
         "/sitemap.xml",
+        "/sitemap.txt",
+        "/robots.txt",
         "/json/words",
         "/sample-page",
     ];
@@ -690,8 +738,57 @@ pub fn is_sitemap_gated_previewable(power_raw: &str) -> bool {
     true
 }
 
-pub fn render_sitemap_xml(entries: &[SitemapEntry]) -> (String, usize) {
+pub fn url_matches_exclude(loc: &str, home_url: &str, exclude_rules: &[String]) -> bool {
+    if exclude_rules.is_empty() {
+        return false;
+    }
+    let base = home_url.trim().trim_end_matches('/');
+    let rel_path = if !base.is_empty() {
+        loc.strip_prefix(base).unwrap_or(loc)
+    } else {
+        loc
+    };
+    let clean_rel = if rel_path.len() > 1 {
+        rel_path.trim_end_matches('/')
+    } else {
+        rel_path
+    };
+
+    for raw_rule in exclude_rules {
+        let rule = raw_rule.trim();
+        if rule.is_empty() {
+            continue;
+        }
+        if rule.starts_with("http://") || rule.starts_with("https://") {
+            let r = rule.trim_end_matches('/');
+            if loc.trim_end_matches('/') == r || loc.starts_with(&format!("{}/", r)) {
+                return true;
+            }
+        } else {
+            let r = if rule.starts_with('/') {
+                rule.trim_end_matches('/').to_string()
+            } else {
+                format!("/{}", rule.trim_end_matches('/'))
+            };
+            if r == "/" {
+                if clean_rel == "/" {
+                    return true;
+                }
+            } else if clean_rel == r || clean_rel.starts_with(&format!("{}/", r)) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub fn render_sitemap_outputs(
+    entries: &[SitemapEntry],
+    home_url: &str,
+    exclude_rules: &[String],
+) -> (String, String, usize) {
     let mut xml = String::with_capacity(entries.len().saturating_mul(140).max(512));
+    let mut txt = String::with_capacity(entries.len().saturating_mul(48).max(256));
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
 
@@ -700,6 +797,9 @@ pub fn render_sitemap_xml(entries: &[SitemapEntry]) -> (String, usize) {
     for entry in entries {
         let loc = entry.loc.trim();
         if loc.is_empty() || !(loc.starts_with("https://") || loc.starts_with("http://")) {
+            continue;
+        }
+        if url_matches_exclude(loc, home_url, exclude_rules) {
             continue;
         }
         if !seen.insert(loc) {
@@ -717,6 +817,8 @@ pub fn render_sitemap_xml(entries: &[SitemapEntry]) -> (String, usize) {
             xml.push_str(&format!("    <priority>{}</priority>\n", entry.priority));
         }
         xml.push_str("  </url>\n");
+        txt.push_str(loc);
+        txt.push('\n');
         count += 1;
         if count >= 50_000 {
             break;
@@ -724,7 +826,42 @@ pub fn render_sitemap_xml(entries: &[SitemapEntry]) -> (String, usize) {
     }
 
     xml.push_str("</urlset>\n");
-    (xml, count)
+    (xml, txt, count)
+}
+
+pub fn build_robots_txt(home_url: &str, geo_route: &str, custom_robots: &str) -> String {
+    let sitemap_url = full_url(home_url, "/sitemap.xml");
+    let custom = custom_robots.replace("\r\n", "\n").trim().to_string();
+    if !custom.is_empty() {
+        let has_sitemap = custom
+            .lines()
+            .any(|line| line.trim().to_ascii_lowercase().starts_with("sitemap:"));
+        if has_sitemap || sitemap_url.is_empty() {
+            return format!("{}\n", custom);
+        }
+        return format!("{}\n\nSitemap: {}\n", custom, sitemap_url);
+    }
+
+    let mut lines = vec![
+        "User-agent: *".to_string(),
+        "Allow: /".to_string(),
+        "Disallow: /admin".to_string(),
+        "Disallow: /api/".to_string(),
+        "Disallow: /editor/".to_string(),
+        "Disallow: /chat".to_string(),
+        "Disallow: /pay/".to_string(),
+        "Disallow: /Oauth".to_string(),
+        "Disallow: /CreateUser".to_string(),
+    ];
+    let gr = geo_route.trim();
+    if !gr.is_empty() && gr != "/" {
+        lines.push(format!("Disallow: {}", gr));
+    }
+    if !sitemap_url.is_empty() {
+        lines.push(String::new());
+        lines.push(format!("Sitemap: {}", sitemap_url));
+    }
+    format!("{}\n", lines.join("\n"))
 }
 
 pub fn single_line_summary(text: &str, max_chars: usize) -> String {
@@ -789,6 +926,7 @@ fn ensure_tables(prefix: &str) -> Result<(), String> {
             `llms_txt` LONGTEXT NOT NULL,
             `llms_full_txt` LONGTEXT NOT NULL,
             `sitemap_xml` LONGTEXT NOT NULL,
+            `sitemap_txt` LONGTEXT NOT NULL,
             `stats_json` MEDIUMTEXT NOT NULL,
             `is_dirty` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `built_at` BIGINT NOT NULL DEFAULT 0,
@@ -798,36 +936,41 @@ fn ensure_tables(prefix: &str) -> Result<(), String> {
     );
     host_call("db.execute", &json!({ "sql": sql_state }))?;
 
-    // Idempotent schema migration for v1.0.x -> v1.1.0 upgrade (adds sitemap_xml column)
+    // Idempotent schema migrations for upgrades (adds sitemap_xml / sitemap_txt columns if absent)
     let state_table = format!("{prefix}usdfan_geo_state");
-    let has_sitemap_col = host_call(
-        "db.query",
-        &json!({
-            "sql": "SELECT `COLUMN_NAME` FROM `INFORMATION_SCHEMA`.`COLUMNS`
-                    WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = 'sitemap_xml'
-                    LIMIT 1",
-            "params": [&state_table]
-        }),
-    )
-    .ok()
-    .and_then(|v| v.as_array().map(|a| !a.is_empty()))
-    .unwrap_or(false);
-    if !has_sitemap_col {
-        host_call(
-            "db.execute",
+    for (col_name, after_col) in [
+        ("sitemap_xml", "llms_full_txt"),
+        ("sitemap_txt", "sitemap_xml"),
+    ] {
+        let has_col = host_call(
+            "db.query",
             &json!({
-                "sql": format!(
-                    "ALTER TABLE `{prefix}usdfan_geo_state`
-                     ADD COLUMN `sitemap_xml` LONGTEXT NOT NULL AFTER `llms_full_txt`"
-                )
+                "sql": "SELECT `COLUMN_NAME` FROM `INFORMATION_SCHEMA`.`COLUMNS`
+                        WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = ? AND `COLUMN_NAME` = ?
+                        LIMIT 1",
+                "params": [&state_table, col_name]
             }),
-        )?;
+        )
+        .ok()
+        .and_then(|v| v.as_array().map(|a| !a.is_empty()))
+        .unwrap_or(false);
+        if !has_col {
+            host_call(
+                "db.execute",
+                &json!({
+                    "sql": format!(
+                        "ALTER TABLE `{prefix}usdfan_geo_state`
+                         ADD COLUMN `{col_name}` LONGTEXT NOT NULL AFTER `{after_col}`"
+                    )
+                }),
+            )?;
+        }
     }
 
     let sql_seed = format!(
         "INSERT IGNORE INTO `{prefix}usdfan_geo_state`
-         (`id`, `llms_txt`, `llms_full_txt`, `sitemap_xml`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`)
-         VALUES (1, '', '', '', '{{}}', 1, 0, 0)"
+         (`id`, `llms_txt`, `llms_full_txt`, `sitemap_xml`, `sitemap_txt`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`)
+         VALUES (1, '', '', '', '', '{{}}', 1, 0, 0)"
     );
     host_call("db.execute", &json!({ "sql": sql_seed }))?;
     Ok(())
@@ -842,6 +985,17 @@ fn on_activate() -> Result<Value, String> {
     }
     let _ = host_call("slot.on", &json!({ "slot": SLOT_DETAIL_DISCOVERY }));
 
+    // Register daily 03:10 scheduled prebuild task (idempotent)
+    let _ = host_call(
+        "task.define",
+        &json!({
+            "name": SCHEDULED_TASK_NAME,
+            "schedule": { "kind": "daily", "at": "03:10" },
+            "title": "GEO 与 Sitemap 每日预构建",
+            "description": "每天 03:10 自动重扫公开内容并预构建 sitemap.xml、sitemap.txt、llms.txt 与 llms-full.txt 缓存。"
+        }),
+    );
+
     let mark_dirty = format!(
         "UPDATE `{prefix}usdfan_geo_state` SET `is_dirty` = 1 WHERE `id` = 1"
     );
@@ -854,6 +1008,7 @@ fn on_uninstall() -> Result<Value, String> {
         let _ = host_call("hook.off", &json!({ "hook": hook }));
     }
     let _ = host_call("slot.off", &json!({ "slot": SLOT_DETAIL_DISCOVERY }));
+    let _ = host_call("task.delete", &json!({ "name": SCHEDULED_TASK_NAME }));
 
     if let Ok(prefix) = db_prefix() {
         let _ = host_call(
@@ -866,6 +1021,26 @@ fn on_uninstall() -> Result<Value, String> {
         );
     }
     Ok(Value::Null)
+}
+
+fn handle_scheduled_rebuild(input: &Value) -> Result<Value, String> {
+    let from_scheduler = input
+        .pointer("/scheduler/authenticated")
+        .and_then(Value::as_bool)
+        == Some(true);
+    let is_admin = input["is_admin"].as_bool() == Some(true);
+    if !from_scheduler && !is_admin {
+        return Err("仅调度器或管理员可触发预构建任务".to_string());
+    }
+    let prefix = db_prefix()?;
+    ensure_tables(&prefix)?;
+    let snap = rebuild_index(&prefix)?;
+    Ok(json!({
+        "ok": true,
+        "built_at": snap.built_at,
+        "public_count": snap.stats["public_count"],
+        "sitemap_urls": snap.stats["sitemap_urls"],
+    }))
 }
 
 fn handle_invalidation_hook(event: &str, input: &Value) -> Result<Value, String> {
@@ -937,6 +1112,18 @@ fn handle_invalidation_hook(event: &str, input: &Value) -> Result<Value, String>
                  WHERE `id` = 1"
             ),
             "params": [now_unix]
+        }),
+    );
+
+    // Debounced background pre-warm 30s after content changes so crawlers hit warm cache
+    let _ = host_call(
+        "task.run_after",
+        &json!({
+            "name": SCHEDULED_TASK_NAME,
+            "delay_ms": 30_000_u64,
+            "unique_key": "geo_debounced_rebuild",
+            "title": "GEO 内容变更异步预热",
+            "description": "内容发布、编辑或权限变动后延迟 30 秒在后台静默重建索引与 Sitemap 缓存。"
         }),
     );
 
@@ -1290,6 +1477,7 @@ struct SnapshotBundle {
     llms_txt: String,
     llms_full_txt: String,
     sitemap_xml: String,
+    sitemap_txt: String,
     stats: Value,
     built_at: i64,
     last_invalidated_at: i64,
@@ -1304,7 +1492,7 @@ fn load_or_build_snapshot(force_rebuild: bool) -> Result<SnapshotBundle, String>
             "db.query",
             &json!({
                 "sql": format!(
-                    "SELECT `llms_txt`, `llms_full_txt`, `sitemap_xml`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`
+                    "SELECT `llms_txt`, `llms_full_txt`, `sitemap_xml`, `sitemap_txt`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`
                      FROM `{prefix}usdfan_geo_state` WHERE `id` = 1 LIMIT 1"
                 )
             }),
@@ -1314,7 +1502,13 @@ fn load_or_build_snapshot(force_rebuild: bool) -> Result<SnapshotBundle, String>
             let built_at = val_i64(&row["built_at"]);
             let llms_txt = row["llms_txt"].as_str().unwrap_or("").to_string();
             let sitemap_xml = row["sitemap_xml"].as_str().unwrap_or("").to_string();
-            if !is_dirty && built_at > 0 && !llms_txt.is_empty() && !sitemap_xml.is_empty() {
+            let sitemap_txt = row["sitemap_txt"].as_str().unwrap_or("").to_string();
+            if !is_dirty
+                && built_at > 0
+                && !llms_txt.is_empty()
+                && !sitemap_xml.is_empty()
+                && !sitemap_txt.is_empty()
+            {
                 let llms_full_txt = row["llms_full_txt"].as_str().unwrap_or("").to_string();
                 let stats: Value = serde_json::from_str(
                     row["stats_json"].as_str().unwrap_or("{}"),
@@ -1325,6 +1519,7 @@ fn load_or_build_snapshot(force_rebuild: bool) -> Result<SnapshotBundle, String>
                     llms_txt,
                     llms_full_txt,
                     sitemap_xml,
+                    sitemap_txt,
                     stats,
                     built_at,
                     last_invalidated_at: last_inv,
@@ -1342,6 +1537,8 @@ fn enumerate_public_routes(geo_route: &str) -> Vec<Value> {
         "/llms.txt",
         "/llms-full.txt",
         "/sitemap.xml",
+        "/sitemap.txt",
+        "/robots.txt",
         "/json/words",
         "/login",
         "/scan",
@@ -2051,7 +2248,34 @@ fn rebuild_index(prefix: &str) -> Result<SnapshotBundle, String> {
         }
     }
 
-    let (sitemap_xml, sitemap_urls) = render_sitemap_xml(&sitemap_entries);
+    if cfg.sitemap_include_users {
+        let mut author_seen = HashSet::new();
+        for item in &public_items {
+            if !item.author_path.is_empty() && author_seen.insert(item.author_id) {
+                sitemap_entries.push(SitemapEntry {
+                    loc: full_url(&home_url, &item.author_path),
+                    lastmod: String::new(),
+                    changefreq: "weekly",
+                    priority: "0.5",
+                });
+            }
+        }
+    }
+
+    for custom in &cfg.sitemap_custom_urls {
+        let abs = full_url(&home_url, custom);
+        if !abs.is_empty() {
+            sitemap_entries.push(SitemapEntry {
+                loc: abs,
+                lastmod: String::new(),
+                changefreq: "weekly",
+                priority: "0.7",
+            });
+        }
+    }
+
+    let (sitemap_xml, sitemap_txt, sitemap_urls) =
+        render_sitemap_outputs(&sitemap_entries, &home_url, &cfg.sitemap_exclude_paths);
 
     let stats = json!({
         "public_count": public_items.len(),
@@ -2064,6 +2288,7 @@ fn rebuild_index(prefix: &str) -> Result<SnapshotBundle, String> {
         "llms_full_bytes": llms_full.len(),
         "sitemap_urls": sitemap_urls,
         "sitemap_bytes": sitemap_xml.len(),
+        "sitemap_txt_bytes": sitemap_txt.len(),
         "scanned_count": scanned_count,
         "skipped_count": skipped_total,
         "skipped_perm": skipped_perm,
@@ -2081,17 +2306,18 @@ fn rebuild_index(prefix: &str) -> Result<SnapshotBundle, String> {
         &json!({
             "sql": format!(
                 "INSERT INTO `{prefix}usdfan_geo_state`
-                 (`id`, `llms_txt`, `llms_full_txt`, `sitemap_xml`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`)
-                 VALUES (1, ?, ?, ?, ?, 0, ?, ?)
+                 (`id`, `llms_txt`, `llms_full_txt`, `sitemap_xml`, `sitemap_txt`, `stats_json`, `is_dirty`, `built_at`, `last_invalidated_at`)
+                 VALUES (1, ?, ?, ?, ?, ?, 0, ?, ?)
                  ON DUPLICATE KEY UPDATE
                   `llms_txt` = VALUES(`llms_txt`),
                   `llms_full_txt` = VALUES(`llms_full_txt`),
                   `sitemap_xml` = VALUES(`sitemap_xml`),
+                  `sitemap_txt` = VALUES(`sitemap_txt`),
                   `stats_json` = VALUES(`stats_json`),
                   `is_dirty` = 0,
                   `built_at` = VALUES(`built_at`)"
             ),
-            "params": [&llms, &llms_full, &sitemap_xml, &stats_str, now_unix, prev_last_inv]
+            "params": [&llms, &llms_full, &sitemap_xml, &sitemap_txt, &stats_str, now_unix, prev_last_inv]
         }),
     )?;
 
@@ -2099,6 +2325,7 @@ fn rebuild_index(prefix: &str) -> Result<SnapshotBundle, String> {
         llms_txt: llms,
         llms_full_txt: llms_full,
         sitemap_xml,
+        sitemap_txt,
         stats,
         built_at: now_unix,
         last_invalidated_at: prev_last_inv,
@@ -2761,6 +2988,17 @@ fn handle_page_request(input: &Value) -> Result<Value, String> {
             let snap = load_or_build_snapshot(false)?;
             Ok(raw_response("application/xml", snap.sitemap_xml, 200))
         }
+        GeoRoute::SitemapTxt => {
+            let snap = load_or_build_snapshot(false)?;
+            Ok(raw_response("text/plain", snap.sitemap_txt, 200))
+        }
+        GeoRoute::RobotsTxt => {
+            let cfg = load_config();
+            let site = host_call("site.info", &json!({}))?;
+            let home_url = text_of(&site["home_url"], "");
+            let body = build_robots_txt(&home_url, &cfg.route, &cfg.robots_txt);
+            Ok(raw_response("text/plain", body, 200))
+        }
         GeoRoute::WordsListJson => serve_words_list_json(query),
         GeoRoute::SingleDoc {
             format,
@@ -2914,6 +3152,27 @@ fn action_dashboard(input: &Value, force_rebuild: bool) -> Result<Value, String>
                 )
             },
             {
+                "key": "sitemap_txt",
+                "name": "sitemap.txt",
+                "badge": "纯文本清单",
+                "display_path": "/sitemap.txt",
+                "open_url": full_url(&home_url, "/sitemap.txt"),
+                "copy_url": full_url(&home_url, "/sitemap.txt"),
+                "desc": format!(
+                    "每行一条公开 URL（{}），便于批量提交或外部工具读取。",
+                    format_bytes_kb(val_u64(&snap.stats["sitemap_txt_bytes"]) as usize)
+                )
+            },
+            {
+                "key": "robots",
+                "name": "robots.txt",
+                "badge": "爬虫协议",
+                "display_path": "/robots.txt",
+                "open_url": full_url(&home_url, "/robots.txt"),
+                "copy_url": full_url(&home_url, "/robots.txt"),
+                "desc": "声明搜索引擎抓取规则并自动指向 /sitemap.xml，支持后台自定义覆盖。"
+            },
+            {
                 "key": "md",
                 "name": "Markdown",
                 "badge": "单篇内容",
@@ -3052,6 +3311,8 @@ mod tests {
         assert_eq!(parse_geo_request_path("/llms.txt"), GeoRoute::LlmsTxt);
         assert_eq!(parse_geo_request_path("/llms-full.txt"), GeoRoute::LlmsFullTxt);
         assert_eq!(parse_geo_request_path("/sitemap.xml"), GeoRoute::SitemapXml);
+        assert_eq!(parse_geo_request_path("/sitemap.txt"), GeoRoute::SitemapTxt);
+        assert_eq!(parse_geo_request_path("/robots.txt"), GeoRoute::RobotsTxt);
         assert_eq!(parse_geo_request_path("/json/words"), GeoRoute::WordsListJson);
         assert_eq!(parse_geo_request_path("/json/words/"), GeoRoute::WordsListJson);
 
@@ -3180,12 +3441,44 @@ mod tests {
                 changefreq: "weekly",
                 priority: "0.8",
             },
+            SitemapEntry {
+                loc: "https://usd.fan/ad-center".to_string(),
+                lastmod: String::new(),
+                changefreq: "weekly",
+                priority: "0.7",
+            },
         ];
-        let (xml, count) = render_sitemap_xml(&entries);
+        let excludes = vec!["/ad-center".to_string()];
+        let (xml, txt, count) = render_sitemap_outputs(&entries, "https://usd.fan", &excludes);
         assert_eq!(count, 2);
         assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
         assert!(xml.contains("<loc>https://usd.fan/article/abc&amp;1</loc>"));
         assert!(xml.contains("<lastmod>2026-12-05T18:00:00Z</lastmod>"));
+        assert!(!xml.contains("/ad-center"));
         assert!(xml.ends_with("</urlset>\n"));
+        assert_eq!(
+            txt,
+            "https://usd.fan/\nhttps://usd.fan/article/abc&1\n"
+        );
+    }
+
+    #[test]
+    fn test_robots_txt_generation() {
+        let def = build_robots_txt("https://usd.fan", "/geo", "");
+        assert!(def.contains("User-agent: *\nAllow: /"));
+        assert!(def.contains("Disallow: /admin"));
+        assert!(def.contains("Disallow: /geo"));
+        assert!(def.contains("Sitemap: https://usd.fan/sitemap.xml"));
+
+        let custom_no_sm = build_robots_txt("https://usd.fan", "/geo", "User-agent: *\nAllow: /");
+        assert!(custom_no_sm.ends_with("Sitemap: https://usd.fan/sitemap.xml\n"));
+
+        let custom_with_sm = build_robots_txt(
+            "https://usd.fan",
+            "/geo",
+            "User-agent: *\nAllow: /\nSitemap: https://usd.fan/custom.xml",
+        );
+        assert!(!custom_with_sm.contains("https://usd.fan/sitemap.xml"));
+        assert!(custom_with_sm.contains("https://usd.fan/custom.xml"));
     }
 }

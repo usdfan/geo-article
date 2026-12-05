@@ -11,7 +11,7 @@
         {
           "type": "notice",
           "style": "info",
-          "content": "所有对外接口（/sitemap.xml、/llms.txt、/llms-full.txt、/md/{type}/{id}、/json/{type}/{id}、/json/words）均强制执行公开权限校验，私密与受限板块内容不会导出。管理状态页仅站点管理员可打开。"
+          "content": "所有对外接口（/robots.txt、/sitemap.xml、/sitemap.txt、/llms.txt、/llms-full.txt、/md/{type}/{id}、/json/{type}/{id}、/json/words）均强制执行公开权限校验，私密与受限板块内容不会导出；系统每日 03:10 自动预构建，内容变更后自动延迟 30 秒后台预热。"
         },
         {
           "id": "usdfan_geo_route",
@@ -107,21 +107,28 @@
         },
         {
           "type": "heading",
-          "title": "Sitemap (Google Search Console)"
+          "title": "Sitemap 与 robots.txt (Google Search Console)"
         },
         {
           "id": "usdfan_geo_sitemap_include_bbs",
           "type": "switcher",
           "title": "Sitemap 收录公开板块页",
           "default": true,
-          "desc": "在 /sitemap.xml 中包含游客可访问的公开论坛板块地址（/bbs/...）。"
+          "desc": "在 /sitemap.xml 与 /sitemap.txt 中包含游客可访问的公开论坛板块地址（/bbs/...）。"
         },
         {
           "id": "usdfan_geo_sitemap_include_tags",
           "type": "switcher",
           "title": "Sitemap 收录活跃标签页",
           "default": true,
-          "desc": "在 /sitemap.xml 中包含有内容的标签聚合页（/tag/...）。"
+          "desc": "在 /sitemap.xml 与 /sitemap.txt 中包含有内容的标签聚合页（/tag/...）。"
+        },
+        {
+          "id": "usdfan_geo_sitemap_include_users",
+          "type": "switcher",
+          "title": "Sitemap 收录活跃作者主页",
+          "default": false,
+          "desc": "默认关闭以节约搜索引擎抓取预算；开启后会附带收录有公开内容且未封禁的作者主页。"
         },
         {
           "id": "usdfan_geo_sitemap_include_gated",
@@ -129,6 +136,33 @@
           "title": "Sitemap 附带收录付费/门槛帖原页",
           "default": false,
           "desc": "默认仅收录完全免费公开的内容；开启后，/sitemap.xml 会额外收录公开板块下付费/评论解锁帖的原帖 HTML 地址以供搜索引擎抓标题与导语（绝不影响 /llms.txt、/md、/json 的免费公开安全过滤）。"
+        },
+        {
+          "id": "usdfan_geo_sitemap_custom_urls",
+          "type": "textarea",
+          "title": "Sitemap 自定义补充链接",
+          "rows": 3,
+          "default": "",
+          "placeholder": "/about\nhttps://usd.fan/guide",
+          "desc": "每行填写一个站内相对路径或完整 URL，自动去重后并入 /sitemap.xml 与 /sitemap.txt。"
+        },
+        {
+          "id": "usdfan_geo_sitemap_exclude_paths",
+          "type": "textarea",
+          "title": "Sitemap 排除路径规则",
+          "rows": 3,
+          "default": "",
+          "placeholder": "/ad-center\n/video-feed",
+          "desc": "每行一个路径前缀或完整路径，命中的页面将从 /sitemap.xml 与 /sitemap.txt 中排除。"
+        },
+        {
+          "id": "usdfan_geo_robots_txt",
+          "type": "textarea",
+          "title": "自定义 robots.txt 内容",
+          "rows": 6,
+          "default": "",
+          "placeholder": "留空使用系统推荐配置（自动放行公开页面与 AI 接口、屏蔽后台/接口/聊天页并附带 Sitemap 声明）",
+          "desc": "直接控制 https://你的域名/robots.txt 的输出内容；留空时采用 GSC 与 GEO 最佳实践默认值，自定义时若未写 Sitemap 行也会自动在末尾追加。"
         }
       ]
     }

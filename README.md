@@ -4,11 +4,11 @@
 
 ## 核心特性
 
-1. **机器可读站点索引（`sitemap.xml` & `llms.txt` & `llms-full.txt`）**
-   - `/sitemap.xml`：符合 Sitemaps.org 0.9 规范的 XML 站点地图（`application/xml; charset=utf-8`），自动收录首页、核心公开页面、公开板块页、活跃标签页及公开内容原帖 Canonical URL 与精确 `<lastmod>`，可直接提交至 Google Search Console（GSC）；
-   - `/llms.txt`：自动汇总站点简介、公开路由（`site.route.enumerate`）、全部公开免费的 **长文（`article`）+ 动态（`words`）** 目录摘要与原帖 Canonical 链接；
-   - `/llms-full.txt`：导出最近 N 篇（默认 `30` 篇，后台可调）公开内容的完整 Markdown 合集；
-   - **增量渲染缓存 + 钩子实时失效**：监听 `post.published` / `post.updated` / `post.deleted` / `post.status_changed` / `post.moved_bbs` / `user.updated` / `user.deleted`，内容编辑、删除、移动板块或收紧权限后立即标记失效并剔除受限缓存。
+1. **机器可读站点索引（`sitemap.xml` / `sitemap.txt` / `robots.txt` / `llms.txt` / `llms-full.txt`）**
+   - `/robots.txt`：内置 GSC + GEO 推荐爬虫协议（默认放行公开内容与 AI 入口、屏蔽后台/接口/聊天/管理页并自动声明 `Sitemap:`，支持后台自定义覆盖）；
+   - `/sitemap.xml` 与 `/sitemap.txt`：符合 Sitemaps.org 0.9 规范的 XML 站点地图及纯文本 URL 清单，支持收录公开页面、公开板块、活跃标签、公开内容、可选活跃作者主页、自定义补充链接与路由排除规则；
+   - `/llms.txt` 与 `/llms-full.txt`：自动汇总站点简介、公开路由、全部公开免费的 **长文（`article`）+ 动态（`words`）** 目录摘要与最近 N 篇完整 Markdown 合集；
+   - **每日定时预构建 + 变更防抖异步预热**：通过宿主 `task.define` 每日凌晨 `03:10` 自动预构建缓存，并在监听到 `post.*` / `user.*` 钩子时立即标脏并触发 `task.run_after`（延迟 30 秒合并去重）后台静默重建，保障爬虫命中零等待缓存。
 
 2. **原帖路径直达单篇 `.md` / `.json`（无需 `geo` 前缀，免改 Nginx）**
    - 原帖地址 `/article/{slug}` 或 `/words/{slug}` 前直接加 `/md` 或 `/json` 即可获取适合 AI 阅读的数据（同时兼容数字 `post_id` 与末尾 `.md` / `.json` 后缀）：

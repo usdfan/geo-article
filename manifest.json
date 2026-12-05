@@ -1,9 +1,9 @@
 {
   "module": {
     "id": "usdfan-pc-page-geo-article",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "display-name": "GEO 内容索引",
-    "summary": "公开长文与动态的 SEO/GEO 内容索引：自动构建 sitemap.xml、llms.txt 与 llms-full.txt，支持 /md/{type}/{id} 与 /json/{type}/{id} 单篇输出及 /json/words 公开动态全文列表接口。"
+    "summary": "公开长文与动态的 SEO/GEO 一体化索引：自动每日预构建与变更预热 sitemap.xml、sitemap.txt、robots.txt、llms.txt 与 llms-full.txt，支持 /md/{type}/{id}、/json/{type}/{id} 单篇 AI 阅读及 /json/words 公开动态全文列表接口。"
   },
   "catalog": {
     "module-type": "page",
@@ -29,6 +29,8 @@
         "/llms.txt",
         "/llms-full.txt",
         "/sitemap.xml",
+        "/sitemap.txt",
+        "/robots.txt",
         "/md/{kind}/{id}",
         "/json/{kind}/{id}",
         "/json/words"
