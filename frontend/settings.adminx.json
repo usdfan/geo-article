@@ -11,7 +11,7 @@
         {
           "type": "notice",
           "style": "info",
-          "content": "所有对外接口（/llms.txt、/llms-full.txt、/md/{type}/{id}、/json/{type}/{id}、/json/words）均强制执行 7 层公开权限校验，付费、VIP、登录、密码、私密、受限板块、隐藏正文均不会导出。管理状态页仅站点管理员可打开。"
+          "content": "所有对外接口（/sitemap.xml、/llms.txt、/llms-full.txt、/md/{type}/{id}、/json/{type}/{id}、/json/words）均强制执行公开权限校验，私密与受限板块内容不会导出。管理状态页仅站点管理员可打开。"
         },
         {
           "id": "usdfan_geo_route",
@@ -104,6 +104,31 @@
           "min": 1,
           "max": 100,
           "desc": "启用评论输出或携带 ?comments=1 时最多返回的公开评论条数。"
+        },
+        {
+          "type": "heading",
+          "title": "Sitemap (Google Search Console)"
+        },
+        {
+          "id": "usdfan_geo_sitemap_include_bbs",
+          "type": "switcher",
+          "title": "Sitemap 收录公开板块页",
+          "default": true,
+          "desc": "在 /sitemap.xml 中包含游客可访问的公开论坛板块地址（/bbs/...）。"
+        },
+        {
+          "id": "usdfan_geo_sitemap_include_tags",
+          "type": "switcher",
+          "title": "Sitemap 收录活跃标签页",
+          "default": true,
+          "desc": "在 /sitemap.xml 中包含有内容的标签聚合页（/tag/...）。"
+        },
+        {
+          "id": "usdfan_geo_sitemap_include_gated",
+          "type": "switcher",
+          "title": "Sitemap 附带收录付费/门槛帖原页",
+          "default": false,
+          "desc": "默认仅收录完全免费公开的内容；开启后，/sitemap.xml 会额外收录公开板块下付费/评论解锁帖的原帖 HTML 地址以供搜索引擎抓标题与导语（绝不影响 /llms.txt、/md、/json 的免费公开安全过滤）。"
         }
       ]
     }

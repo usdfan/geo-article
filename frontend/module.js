@@ -65,6 +65,7 @@
     function epIcon(key) {
         if (key === 'md') return 'ri-markdown-line';
         if (key === 'json' || key === 'words_api') return 'ri-braces-line';
+        if (key === 'sitemap') return 'ri-node-tree';
         return 'ri-file-code-line';
     }
 
@@ -160,7 +161,7 @@
         return '<div class="' + wrapCls + '">' +
             '<section class="geo-card geo-hero">' +
                 '<div class="geo-hero-title"><i class="ri-global-line"></i><span>GEO 内容索引</span></div>' +
-                '<div class="geo-hero-sub">给搜索引擎与生成式 AI 的公开内容索引：机器可读目录、全文与单篇 Markdown / JSON。</div>' +
+                '<div class="geo-hero-sub">给搜索引擎与生成式 AI 的公开内容索引：Sitemap、llms.txt 目录、全文与单篇 Markdown / JSON。</div>' +
             '</section>' +
 
             '<section class="geo-card">' +
