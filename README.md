@@ -27,6 +27,9 @@
 5. **管理员专属控制台（默认 `/geo`）**
    - 仅站点管理员可打开（非管理员访问返回 `404`），支持查看构建状态 8 项核心指标、一键重建缓存、各接口快捷打开与复制、公开页面路由与最近 100 篇公开内容分类筛选。
 
+6. **Cloudflare Free 边缘 AI 渲染方案（解决 LightSNS CSR 爬虫空壳）**
+   - 详见 [`cloudflare/README.md`](cloudflare/README.md) 与 [`cloudflare/worker.js`](cloudflare/worker.js)：复用 Cloudflare 官方 `cf.verified_bot_category`（免维护爬虫库）+ `Accept: text/markdown` 协议协商，对 AI 爬虫直出内容等价的完整语义 HTML（含完整正文、公开评论与 `articleBody` JSON-LD），对真人与 Googlebot 零改动透传。
+
 ## 本地测试、编译与打包
 
 ```bash

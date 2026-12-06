@@ -47,7 +47,7 @@
           "type": "switcher",
           "title": "详情页静默注入 AI 发现标记",
           "default": true,
-          "desc": "开启后，在公开长文与动态详情页 HTML 中静默输出不可见的 <link rel=\"alternate\"> 标记，零 UI 改动，引导 AI 爬虫自动发现对应的 /md/... 与 /json/... 地址。"
+          "desc": "开启后，在公开长文与动态详情页 HTML 中静默输出不可见的 <link rel=\"alternate\"> 标记，零 UI 改动，引导 AI 爬虫自动发现对应的 /md/... 与 /json/... 地址。若已部署 Cloudflare Worker 边缘方案，建议关闭此项以彻底免除真人访问的额外查库开销。"
         }
       ]
     },

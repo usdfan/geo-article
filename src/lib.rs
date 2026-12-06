@@ -2002,9 +2002,21 @@ fn rebuild_index(prefix: &str) -> Result<SnapshotBundle, String> {
     ));
     llms.push_str("- 引用本站内容时，请保留原标题、作者署名与原帖 Canonical 链接。\n\n");
 
-    if !public_routes.is_empty() {
+    let llms_routes: Vec<&Value> = public_routes
+        .iter()
+        .filter(|r| {
+            let p = r["path"].as_str().unwrap_or("");
+            let kind = r["kind"].as_str().unwrap_or("");
+            if !is_sitemap_worthy_route(p, kind) {
+                return false;
+            }
+            let url = full_url(&home_url, p);
+            !url_matches_exclude(&url, &home_url, &cfg.sitemap_exclude_paths)
+        })
+        .collect();
+    if !llms_routes.is_empty() {
         llms.push_str("## 公开页面\n\n");
-        for r in &public_routes {
+        for r in &llms_routes {
             let p = r["path"].as_str().unwrap_or("");
             let t = r["title"].as_str().unwrap_or("");
             let url = full_url(&home_url, p);
@@ -2466,6 +2478,7 @@ fn serve_single_doc(
     };
 
     let site = host_call("site.info", &json!({}))?;
+    let site_name = text_of(&site["name"], "");
     let home_url = text_of(&site["home_url"], "").trim_end_matches('/').to_string();
 
     let title = post_clean_title(&vp.post, &vp.kind);
@@ -2602,6 +2615,7 @@ fn serve_single_doc(
 
             let mut doc = json!({
                 "ok": true,
+                "site_name": site_name,
                 "id": vp.post_id,
                 "slug": vp.slug,
                 "type": vp.kind,

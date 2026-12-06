@@ -1,0 +1,37 @@
+name = "lightsns-geo-edge"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# ============================================================================
+# 路由配置（按你的接入方式二选一；切勿绑 /* 或 */* 以保住 Free 版 10 万次/天额度）
+# ============================================================================
+
+# 情况 A：普通小黄云代理（论坛域名直接开橙云代理）
+routes = [
+  { pattern = "forum.example.com/", zone_name = "forum.example.com" },
+  { pattern = "forum.example.com/article/*", zone_name = "forum.example.com" },
+  { pattern = "forum.example.com/words/*", zone_name = "forum.example.com" }
+]
+
+# 情况 B：Cloudflare for SaaS 优选（论坛域名灰云 CNAME 到优选域名，由 SaaS 主域 Zone 接管）
+# 请把 zone_name 改为你绑定 Custom Hostname 的那个 SaaS 主域名，并改用 */... 通配主机名路由：
+# routes = [
+#   { pattern = "*/", zone_name = "saas-zone.example.net" },
+#   { pattern = "*/article/*", zone_name = "saas-zone.example.net" },
+#   { pattern = "*/words/*", zone_name = "saas-zone.example.net" }
+# ]
+
+[vars]
+SITE_NAME = "MyForum 社区"
+# Cloudflare for SaaS 共享 Zone 建议显式限制仅对论坛域名生效（多个用逗号分隔；单站可留空）
+ALLOWED_HOSTS = "forum.example.com"
+INCLUDE_COMMENTS = "1"
+CACHE_TTL_SECONDS = "300"
+BOT_HEADER_NAME = "x-cf-verified-bot-category"
+# 刻意排除 "Search Engine Crawler"（Googlebot/Bingbot 保持与真人一致，杜绝 Cloaking 风险）
+ALLOWED_BOT_CATEGORIES = "AI Crawler,AI Search,AI Assistant"
+ADD_LINK_HEADER = "1"
+# 仅在极少数 SaaS 回退源配置触发 Error 1000 时，才需显式指定回源基址（默认留空）
+# ORIGIN_URL = "https://origin.saas-zone.example.net"
+# 如需在本地用 curl 预览 AI 爬虫渲染结果，建议通过 Cloudflare Secret 配置 DEBUG_PREVIEW_TOKEN
+# wrangler secret put DEBUG_PREVIEW_TOKEN
