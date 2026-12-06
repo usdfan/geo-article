@@ -36,13 +36,13 @@
 
 1. **规则 1：`Strip External Bot Category Header`**（必须排第 1，防止外部伪造该请求头）
    - **When incoming requests match**：`All incoming requests`
-   - **Action**：`Remove` → Header name：`X-CF-Verified-Bot-Category`
+   - **Action**：`Remove` → Header name：`X-Geo-Bot-Category`
 2. **规则 2：`Tag Verified AI Bots`**
    - **When incoming requests match** → **Edit expression**：
      ```text
      (cf.verified_bot_category in {"AI Crawler" "AI Search" "AI Assistant"})
      ```
-   - **Action**：`Set dynamic` → Header name：`X-CF-Verified-Bot-Category` → Value：`cf.verified_bot_category`
+   - **Action**：`Set dynamic` → Header name：`X-Geo-Bot-Category` → Value：`cf.verified_bot_category`
 
 > `Search Engine Crawler`（含 Googlebot / Bingbot）刻意不放进来，确保 Googlebot 与真人收到字节级一致响应，零 Cloaking 风险。
 
@@ -82,13 +82,13 @@
 
 1. **规则 1：`Strip External Bot Category Header`**（排第 1）
    - **When incoming requests match**：`All incoming requests`
-   - **Action**：`Remove` → Header name：`X-CF-Verified-Bot-Category`
+   - **Action**：`Remove` → Header name：`X-Geo-Bot-Category`
 2. **规则 2：`Tag Verified AI Bots`**（加上 `http.host eq "forum.example.com"`，不影响同 SaaS Zone 下其他域名）
    - **When incoming requests match** → **Edit expression**：
      ```text
      (http.host eq "forum.example.com" and cf.verified_bot_category in {"AI Crawler" "AI Search" "AI Assistant"})
      ```
-   - **Action**：`Set dynamic` → Header name：`X-CF-Verified-Bot-Category` → Value：`cf.verified_bot_category`
+   - **Action**：`Set dynamic` → Header name：`X-Geo-Bot-Category` → Value：`cf.verified_bot_category`
 
 ### 第 3 步：部署 Worker 并加配 `ALLOWED_HOSTS`
 与方式一第 3 步相同，把 [`worker.js`](./worker.js) 部署为 `lightsns-geo-edge`，但在 **Variables and Secrets** 里**务必多加一个变量**：
@@ -141,8 +141,8 @@ curl -sS -I -H "X-Geo-Preview: YOUR_PREVIEW_TOKEN" https://forum.example.com/art
 # 4. 验证首页 AI HTML 目录（链接应指向原帖 canonical URL）
 curl -sS -H "X-Geo-Preview: YOUR_PREVIEW_TOKEN" https://forum.example.com/ | head -n 60
 
-# 5. 验证外部伪造 X-CF-Verified-Bot-Category 请求头会被 Transform Rule 剥离（必须返回原站 CSR 壳，无 x-geo-edge-mode）
-curl -sS -I -H "X-CF-Verified-Bot-Category: AI Search" https://forum.example.com/article/demoSlug01 | grep -iE 'x-geo-|vary|link|content-type'
+# 5. 验证外部伪造 X-Geo-Bot-Category 请求头会被 Transform Rule 剥离（必须返回原站 CSR 壳，无 x-geo-edge-mode）
+curl -sS -I -H "X-Geo-Bot-Category: AI Search" https://forum.example.com/article/demoSlug01 | grep -iE 'x-geo-|vary|link|content-type'
 
 # 6. 验证 Googlebot 与真人浏览器收到原样 CSR HTML（无 x-geo-edge-mode，且带 Link 头）
 curl -sS -I -A "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" https://forum.example.com/article/demoSlug01 | grep -iE 'x-geo-|vary|link|content-type'

@@ -27,7 +27,7 @@ SITE_NAME = "MyForum 社区"
 ALLOWED_HOSTS = "forum.example.com"
 INCLUDE_COMMENTS = "1"
 CACHE_TTL_SECONDS = "300"
-BOT_HEADER_NAME = "x-cf-verified-bot-category"
+BOT_HEADER_NAME = "x-geo-bot-category"
 # 刻意排除 "Search Engine Crawler"（Googlebot/Bingbot 保持与真人一致，杜绝 Cloaking 风险）
 ALLOWED_BOT_CATEGORIES = "AI Crawler,AI Search,AI Assistant"
 ADD_LINK_HEADER = "1"

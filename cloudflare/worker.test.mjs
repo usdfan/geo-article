@@ -60,12 +60,12 @@ test("wantsMarkdown strictly honors explicit text/markdown quality weights", () 
 
 test("getVerifiedBotCategory allows AI categories and excludes Search Engine Crawler", () => {
   const aiReq = new Request("https://forum.example.com/article/abc", {
-    headers: { "X-CF-Verified-Bot-Category": "AI Search" },
+    headers: { "X-Geo-Bot-Category": "AI Search" },
   });
   assert.equal(getVerifiedBotCategory(aiReq, {}), "AI Search");
 
   const googleReq = new Request("https://forum.example.com/article/abc", {
-    headers: { "X-CF-Verified-Bot-Category": "Search Engine Crawler" },
+    headers: { "X-Geo-Bot-Category": "Search Engine Crawler" },
   });
   assert.equal(getVerifiedBotCategory(googleReq, {}), null);
 
@@ -239,7 +239,7 @@ test("handleRequest routes humans/Googlebot, Accept: text/markdown, AI Bots, 404
     new Request("https://forum.example.com/article/OPEN1", {
       headers: {
         Accept: "text/html,*/*;q=0.8",
-        "X-CF-Verified-Bot-Category": "Search Engine Crawler",
+        "X-Geo-Bot-Category": "Search Engine Crawler",
       },
     }),
     env,
@@ -274,7 +274,7 @@ test("handleRequest routes humans/Googlebot, Accept: text/markdown, AI Bots, 404
   const botReq = new Request("https://forum.example.com/article/OPEN1", {
     headers: {
       Accept: "text/html,*/*;q=0.8",
-      "X-CF-Verified-Bot-Category": "AI Search",
+      "X-Geo-Bot-Category": "AI Search",
     },
   });
   const botResp1 = await handleRequest(botReq, env, {}, { fetch: mockFetch, cache });
@@ -291,7 +291,7 @@ test("handleRequest routes humans/Googlebot, Accept: text/markdown, AI Bots, 404
   // 5. Paid / gated post -> /json returns 404 -> cleanly falls back to origin CSR shell (zero leak)
   const paidResp = await handleRequest(
     new Request("https://forum.example.com/article/PAID1", {
-      headers: { "X-CF-Verified-Bot-Category": "AI Assistant" },
+      headers: { "X-Geo-Bot-Category": "AI Assistant" },
     }),
     env,
     {},

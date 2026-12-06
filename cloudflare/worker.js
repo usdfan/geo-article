@@ -12,7 +12,7 @@
  */
 
 const LOOP_GUARD_HEADER = "x-geo-edge-subrequest";
-const DEFAULT_BOT_HEADER = "x-cf-verified-bot-category";
+const DEFAULT_BOT_HEADER = "x-geo-bot-category";
 const DEFAULT_BOT_CATEGORIES = ["ai crawler", "ai search", "ai assistant"];
 const DEFAULT_CACHE_TTL = 300;
 const SLUG_RE = /^[A-Za-z0-9_-]{1,64}$/;
