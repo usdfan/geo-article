@@ -83,8 +83,8 @@ export function wantsMarkdown(acceptHeader) {
 }
 
 /**
- * Resolve verified AI bot category from Cloudflare Transform Rule header
- * or optional admin debug preview token.
+ * Resolve verified AI bot category from Cloudflare runtime (`request.cf.verifiedBotCategory`),
+ * optional Transform Rule header fallback (`X-Geo-Bot-Category`), or admin debug preview token.
  * @param {Request} request
  * @param {Record<string, string | undefined>} env
  * @returns {string | null}
@@ -98,8 +98,12 @@ export function getVerifiedBotCategory(request, env = {}) {
     }
   }
 
+  const cfCategory =
+    request.cf && typeof request.cf.verifiedBotCategory === "string"
+      ? request.cf.verifiedBotCategory.trim()
+      : "";
   const headerName = (env.BOT_HEADER_NAME || DEFAULT_BOT_HEADER).trim().toLowerCase();
-  const rawCategory = (request.headers.get(headerName) || "").trim();
+  const rawCategory = cfCategory || (request.headers.get(headerName) || "").trim();
   if (!rawCategory) return null;
 
   const allowedList = (env.ALLOWED_BOT_CATEGORIES || "")

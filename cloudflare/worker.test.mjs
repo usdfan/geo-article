@@ -58,7 +58,15 @@ test("wantsMarkdown strictly honors explicit text/markdown quality weights", () 
   assert.equal(wantsMarkdown(null), false);
 });
 
-test("getVerifiedBotCategory allows AI categories and excludes Search Engine Crawler", () => {
+test("getVerifiedBotCategory allows AI categories via request.cf or header and excludes Search Engine Crawler", () => {
+  const cfAiReq = new Request("https://forum.example.com/article/abc");
+  Object.defineProperty(cfAiReq, "cf", { value: { verifiedBotCategory: "AI Crawler" } });
+  assert.equal(getVerifiedBotCategory(cfAiReq, {}), "AI Crawler");
+
+  const cfGoogleReq = new Request("https://forum.example.com/article/abc");
+  Object.defineProperty(cfGoogleReq, "cf", { value: { verifiedBotCategory: "Search Engine Crawler" } });
+  assert.equal(getVerifiedBotCategory(cfGoogleReq, {}), null);
+
   const aiReq = new Request("https://forum.example.com/article/abc", {
     headers: { "X-Geo-Bot-Category": "AI Search" },
   });

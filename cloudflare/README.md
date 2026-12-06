@@ -30,9 +30,9 @@
 - 确保没有把 `AI Search`（`OAI-SearchBot`、`PerplexityBot` 等）和 `AI Assistant`（`ChatGPT-User`、`Claude-User`、`Perplexity-User` 等）设为 Block；
 - 如果也允许大模型训练收录，一并放行 `AI Crawler`（`GPTBot`、`ClaudeBot` 等）。
 
-### 第 2 步：配置 2 条 Transform Rules（复用 CF 官方爬虫分类 + 防伪造）
+### 第 2 步（可选双保险）：配置 2 条 Transform Rules（Worker 已原生直读 `request.cf.verifiedBotCategory`）
 
-进入 **Rules → Transform Rules → Modify Request Header**（Free 套餐免费 10 条），**按顺序**创建 2 条规则：
+> 💡 Worker 默认直接读取 Cloudflare 运行时自带的 `request.cf.verifiedBotCategory`（Free 套餐实测已可用），**不配 Transform Rules 也能正常工作**。如需双保险（或兼容特殊环境），可在 **Rules → Transform Rules → Modify Request Header** 按顺序创建 2 条规则：
 
 1. **规则 1：`Strip External Bot Category Header`**（必须排第 1，防止外部伪造该请求头）
    - **When incoming requests match**：`All incoming requests`
@@ -77,8 +77,8 @@
 ### 第 1 步：在「SaaS 主域 Zone」检查 AI Crawl Control
 进入 **SaaS 主域 Zone** → **Security → Bots / AI Crawl Control**，确认放行 `AI Search`、`AI Assistant`（以及按需放行 `AI Crawler`）。
 
-### 第 2 步：在「SaaS 主域 Zone」配置 2 条 Transform Rules
-进入 **SaaS 主域 Zone** → **Rules → Transform Rules → Modify Request Header**，**按顺序**创建：
+### 第 2 步（可选双保险）：在「SaaS 主域 Zone」配置 2 条 Transform Rules
+> 💡 Worker 已原生直读 `request.cf.verifiedBotCategory`，此步为可选双保险；如配置，请进入 **SaaS 主域 Zone** → **Rules → Transform Rules → Modify Request Header**，**按顺序**创建：
 
 1. **规则 1：`Strip External Bot Category Header`**（排第 1）
    - **When incoming requests match**：`All incoming requests`
