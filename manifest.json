@@ -1,7 +1,7 @@
 {
   "module": {
     "id": "usdfan-pc-page-geo-article",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "display-name": "GEO 内容索引",
     "summary": "公开长文与动态的 SEO/GEO 一体化索引：自动每日预构建与变更预热 sitemap.xml、sitemap.txt、robots.txt、llms.txt 与 llms-full.txt，支持 /md/{type}/{id}、/json/{type}/{id} 单篇 AI 阅读及 /json/words 公开动态全文列表接口。"
   },
@@ -9,7 +9,7 @@
     "module-type": "page",
     "platform": "pc",
     "author": "usd.fan",
-    "author-uri": "https://github.com/usdfan/geo-article",
+    "author-uri": "https://usd.fan",
     "price": {
       "amount": "0",
       "price-type": "cny"
